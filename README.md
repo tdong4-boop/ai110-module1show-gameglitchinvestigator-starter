@@ -1,38 +1,46 @@
-# 🎮 Game Glitch Investigator: The Impossible Guesser
+# Dark Portfolio Site
 
-## 🚨 The Situation
+A minimal Streamlit portfolio for art, music, code, economics projects, photos,
+and uploaded studio files. The visual direction is dark, warm, and personal:
+black sesame, black cherry, and black cat energy.
 
-You asked an AI to build a simple "Number Guessing Game" using Streamlit.
-It wrote the code, ran away, and now the game is unplayable. 
+## Run locally
 
-- You can't win.
-- The hints lie to you.
-- The secret number seems to have commitment issues.
+```bash
+pip install -r requirements.txt
+python -m streamlit run app.py
+```
 
-## 🛠️ Setup
+## Customize the site
 
-1. Install dependencies: `pip install -r requirements.txt`
-2. Run the broken app: `python -m streamlit run app.py`
+Most personal content lives in `portfolio_content.py`.
 
-## 🕵️‍♂️ Your Mission
+Update:
 
-1. **Play the game.** Open the "Developer Debug Info" tab in the app to see the secret number. Try to win.
-2. **Find the State Bug.** Why does the secret number change every time you click "Submit"? Ask ChatGPT: *"How do I keep a variable from resetting in Streamlit when I click a button?"*
-3. **Fix the Logic.** The hints ("Higher/Lower") are wrong. Fix them.
-4. **Refactor & Test.** - Move the logic into `logic_utils.py`.
-   - Run `pytest` in your terminal.
-   - Keep fixing until all tests pass!
+- `PROFILE["name"]`
+- identity tags and the about copy
+- selected projects
+- gallery notes
+- contact links
 
-## 📝 Document Your Experience
+The main layout and styling live in `app.py`. The helper functions for uploads
+live in `portfolio_utils.py`.
 
-- [ ] Describe the game's purpose.
-- [ ] Detail which bugs you found.
-- [ ] Explain what fixes you applied.
+## Upload files
 
-## 📸 Demo
+Run the app and use the sidebar uploader to add:
 
-- [ ] [Insert a screenshot of your fixed, winning game here]
+- images: `png`, `jpg`, `jpeg`, `webp`, `gif`
+- audio: `mp3`, `wav`, `m4a`
+- video: `mp4`, `mov`
+- documents or project files: `pdf`, `txt`, `md`, `zip`
 
-## 🚀 Stretch Features
+Files are saved under `portfolio_uploads/<category>/` and displayed in the
+"Recent files" archive. Uploaded files are ignored by git by default, so commit
+only the pieces you intentionally want in source control.
 
-- [ ] [If you choose to complete Challenge 4, insert a screenshot of your Enhanced Game UI here]
+## Test
+
+```bash
+pytest
+```

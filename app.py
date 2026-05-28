@@ -1,191 +1,347 @@
-import random
+from html import escape
+from pathlib import Path
+
 import streamlit as st
 
-def get_range_for_difficulty(difficulty: str):
-    if difficulty == "Easy":
-        return 1, 20
-    if difficulty == "Normal":
-        return 1, 100
-    if difficulty == "Hard":
-        return 1, 50
-    return 1, 100
-
-
-def parse_guess(raw: str):
-    if raw is None:
-        return False, None, "Enter a guess."
-
-    if raw == "":
-        return False, None, "Enter a guess."
-
-    try:
-        if "." in raw:
-            value = int(float(raw))
-        else:
-            value = int(raw)
-    except Exception:
-        return False, None, "That is not a number."
-
-    return True, value, None
-
-
-def check_guess(guess, secret):
-    if guess == secret:
-        return "Win", "🎉 Correct!"
-
-    try:
-        if guess > secret:
-            return "Too High", "📈 Go HIGHER!"
-        else:
-            return "Too Low", "📉 Go LOWER!"
-    except TypeError:
-        g = str(guess)
-        if g == secret:
-            return "Win", "🎉 Correct!"
-        if g > secret:
-            return "Too High", "📈 Go HIGHER!"
-        return "Too Low", "📉 Go LOWER!"
-
-
-def update_score(current_score: int, outcome: str, attempt_number: int):
-    if outcome == "Win":
-        points = 100 - 10 * (attempt_number + 1)
-        if points < 10:
-            points = 10
-        return current_score + points
-
-    if outcome == "Too High":
-        if attempt_number % 2 == 0:
-            return current_score + 5
-        return current_score - 5
-
-    if outcome == "Too Low":
-        return current_score - 5
-
-    return current_score
-
-st.set_page_config(page_title="Glitchy Guesser", page_icon="🎮")
-
-st.title("🎮 Game Glitch Investigator")
-st.caption("An AI-generated guessing game. Something is off.")
-
-st.sidebar.header("Settings")
-
-difficulty = st.sidebar.selectbox(
-    "Difficulty",
-    ["Easy", "Normal", "Hard"],
-    index=1,
+from portfolio_content import (
+    CONTACT_LINKS,
+    FEATURED_PROJECTS,
+    GALLERY_NOTES,
+    PROFILE,
+    SIGNATURES,
+)
+from portfolio_utils import (
+    ALLOWED_CATEGORIES,
+    display_name_from_path,
+    list_uploaded_files,
+    media_kind,
+    save_uploaded_file,
 )
 
-attempt_limit_map = {
-    "Easy": 6,
-    "Normal": 8,
-    "Hard": 5,
-}
-attempt_limit = attempt_limit_map[difficulty]
 
-low, high = get_range_for_difficulty(difficulty)
-
-st.sidebar.caption(f"Range: {low} to {high}")
-st.sidebar.caption(f"Attempts allowed: {attempt_limit}")
-
-if "secret" not in st.session_state:
-    st.session_state.secret = random.randint(low, high)
-
-if "attempts" not in st.session_state:
-    st.session_state.attempts = 1
-
-if "score" not in st.session_state:
-    st.session_state.score = 0
-
-if "status" not in st.session_state:
-    st.session_state.status = "playing"
-
-if "history" not in st.session_state:
-    st.session_state.history = []
-
-st.subheader("Make a guess")
-
-st.info(
-    f"Guess a number between 1 and 100. "
-    f"Attempts left: {attempt_limit - st.session_state.attempts}"
+st.set_page_config(
+    page_title=f"{PROFILE['name']} | Portfolio",
+    page_icon=".",
+    layout="wide",
+    initial_sidebar_state="expanded",
 )
 
-with st.expander("Developer Debug Info"):
-    st.write("Secret:", st.session_state.secret)
-    st.write("Attempts:", st.session_state.attempts)
-    st.write("Score:", st.session_state.score)
-    st.write("Difficulty:", difficulty)
-    st.write("History:", st.session_state.history)
 
-raw_guess = st.text_input(
-    "Enter your guess:",
-    key=f"guess_input_{difficulty}"
-)
+def inject_styles():
+    st.markdown(
+        """
+        <style>
+        :root {
+            --sesame: #080708;
+            --ink: #111015;
+            --charcoal: #18151d;
+            --cherry: #8f1d3b;
+            --cherry-soft: #d04469;
+            --cream: #f4ece3;
+            --muted: #b9a9a6;
+            --line: rgba(244, 236, 227, 0.14);
+        }
 
-col1, col2, col3 = st.columns(3)
-with col1:
-    submit = st.button("Submit Guess 🚀")
-with col2:
-    new_game = st.button("New Game 🔁")
-with col3:
-    show_hint = st.checkbox("Show hint", value=True)
+        .stApp {
+            color: var(--cream);
+            background:
+                radial-gradient(circle at 15% 5%, rgba(143, 29, 59, 0.28), transparent 34rem),
+                radial-gradient(circle at 85% 15%, rgba(208, 68, 105, 0.14), transparent 28rem),
+                linear-gradient(135deg, #050405 0%, #0d0a0d 44%, #151117 100%);
+        }
 
-if new_game:
-    st.session_state.attempts = 0
-    st.session_state.secret = random.randint(1, 100)
-    st.success("New game started.")
-    st.rerun()
+        [data-testid="stSidebar"] {
+            background: rgba(8, 7, 8, 0.82);
+            border-right: 1px solid var(--line);
+        }
 
-if st.session_state.status != "playing":
-    if st.session_state.status == "won":
-        st.success("You already won. Start a new game to play again.")
+        h1, h2, h3 {
+            letter-spacing: -0.045em;
+        }
+
+        a {
+            color: var(--cherry-soft) !important;
+            text-decoration: none;
+        }
+
+        .hero {
+            border: 1px solid var(--line);
+            border-radius: 30px;
+            padding: clamp(1.4rem, 3vw, 3rem);
+            background:
+                linear-gradient(135deg, rgba(244, 236, 227, 0.07), rgba(143, 29, 59, 0.09)),
+                rgba(8, 7, 8, 0.6);
+            box-shadow: 0 26px 80px rgba(0, 0, 0, 0.28);
+        }
+
+        .eyebrow {
+            color: var(--muted);
+            font-size: 0.82rem;
+            letter-spacing: 0.18em;
+            margin-bottom: 0.6rem;
+            text-transform: uppercase;
+        }
+
+        .hero-title {
+            font-size: clamp(3.4rem, 9vw, 7.2rem);
+            line-height: 0.9;
+            margin: 0 0 1rem;
+        }
+
+        .hero-copy {
+            color: #ddcfca;
+            font-size: 1.08rem;
+            line-height: 1.8;
+            max-width: 46rem;
+        }
+
+        .pill-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.55rem;
+            margin-top: 1.1rem;
+        }
+
+        .pill {
+            border: 1px solid rgba(244, 236, 227, 0.16);
+            border-radius: 999px;
+            color: var(--cream);
+            background: rgba(255, 255, 255, 0.045);
+            font-size: 0.82rem;
+            padding: 0.42rem 0.72rem;
+        }
+
+        .stat {
+            border: 1px solid var(--line);
+            border-radius: 22px;
+            min-height: 9.5rem;
+            padding: 1.1rem;
+            background: rgba(255, 255, 255, 0.045);
+        }
+
+        .stat strong {
+            color: var(--cream);
+            display: block;
+            font-size: 1.18rem;
+            margin-bottom: 0.35rem;
+        }
+
+        .stat span, .card p, .upload-note {
+            color: var(--muted);
+            line-height: 1.65;
+        }
+
+        .section-label {
+            color: var(--cherry-soft);
+            letter-spacing: 0.14em;
+            margin-bottom: 0.45rem;
+            text-transform: uppercase;
+        }
+
+        .card {
+            border: 1px solid var(--line);
+            border-radius: 24px;
+            height: 100%;
+            padding: 1.15rem;
+            background: rgba(255, 255, 255, 0.045);
+        }
+
+        .card h3 {
+            margin-top: 0;
+        }
+
+        .accent-line {
+            background: linear-gradient(90deg, var(--cherry), transparent);
+            border-radius: 999px;
+            height: 3px;
+            margin: 0.9rem 0;
+            width: 100%;
+        }
+
+        .upload-frame {
+            border: 1px dashed rgba(244, 236, 227, 0.24);
+            border-radius: 24px;
+            padding: 1rem;
+            background: rgba(255, 255, 255, 0.035);
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def pill_row(items):
+    pills = "".join(f'<span class="pill">{escape(item)}</span>' for item in items)
+    st.markdown(f'<div class="pill-row">{pills}</div>', unsafe_allow_html=True)
+
+
+def render_stat(label, detail):
+    st.markdown(
+        f"""
+        <div class="stat">
+            <strong>{escape(label)}</strong>
+            <span>{escape(detail)}</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_project_card(project):
+    tags = "".join(f'<span class="pill">{escape(tag)}</span>' for tag in project["tags"])
+    st.markdown(
+        f"""
+        <div class="card">
+            <div class="section-label">{escape(project["type"])}</div>
+            <h3>{escape(project["title"])}</h3>
+            <p>{escape(project["description"])}</p>
+            <div class="accent-line"></div>
+            <div class="pill-row">{tags}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_uploaded_asset(path: Path):
+    kind = media_kind(path)
+    label = display_name_from_path(path)
+
+    if kind == "image":
+        st.image(str(path), caption=label, use_container_width=True)
+    elif kind == "audio":
+        st.caption(label)
+        st.audio(str(path))
+    elif kind == "video":
+        st.caption(label)
+        st.video(str(path))
     else:
-        st.error("Game over. Start a new game to try again.")
-    st.stop()
-
-if submit:
-    st.session_state.attempts += 1
-
-    ok, guess_int, err = parse_guess(raw_guess)
-
-    if not ok:
-        st.session_state.history.append(raw_guess)
-        st.error(err)
-    else:
-        st.session_state.history.append(guess_int)
-
-        if st.session_state.attempts % 2 == 0:
-            secret = str(st.session_state.secret)
-        else:
-            secret = st.session_state.secret
-
-        outcome, message = check_guess(guess_int, secret)
-
-        if show_hint:
-            st.warning(message)
-
-        st.session_state.score = update_score(
-            current_score=st.session_state.score,
-            outcome=outcome,
-            attempt_number=st.session_state.attempts,
+        st.download_button(
+            label=f"Download {label}",
+            data=path.read_bytes(),
+            file_name=path.name,
+            key=f"download-{path.as_posix()}",
         )
 
-        if outcome == "Win":
-            st.balloons()
-            st.session_state.status = "won"
-            st.success(
-                f"You won! The secret was {st.session_state.secret}. "
-                f"Final score: {st.session_state.score}"
-            )
-        else:
-            if st.session_state.attempts >= attempt_limit:
-                st.session_state.status = "lost"
-                st.error(
-                    f"Out of attempts! "
-                    f"The secret was {st.session_state.secret}. "
-                    f"Score: {st.session_state.score}"
-                )
+
+def render_sidebar_uploads():
+    st.sidebar.header("Studio uploads")
+    st.sidebar.caption("Drop in photos, tracks, PDFs, sketches, or project files.")
+
+    category = st.sidebar.selectbox(
+        "Where should these go?",
+        options=list(ALLOWED_CATEGORIES),
+        format_func=lambda value: value.title(),
+    )
+    uploads = st.sidebar.file_uploader(
+        "Add files",
+        accept_multiple_files=True,
+        type=[
+            "png",
+            "jpg",
+            "jpeg",
+            "webp",
+            "gif",
+            "mp3",
+            "wav",
+            "m4a",
+            "mp4",
+            "mov",
+            "pdf",
+            "txt",
+            "md",
+            "zip",
+        ],
+    )
+
+    if uploads and st.sidebar.button("Save uploads", type="primary"):
+        saved_paths = [save_uploaded_file(upload, category) for upload in uploads]
+        st.sidebar.success(f"Saved {len(saved_paths)} file(s) to {category}.")
+
+    st.sidebar.divider()
+    st.sidebar.caption("For permanent site content, edit portfolio_content.py.")
+
+
+inject_styles()
+render_sidebar_uploads()
+
+st.markdown(
+    f"""
+    <section class="hero">
+        <div class="eyebrow">{escape(PROFILE['kicker'])}</div>
+        <h1 class="hero-title">{escape(PROFILE['name'])}</h1>
+        <p class="hero-copy">{escape(PROFILE['intro'])}</p>
+    </section>
+    """,
+    unsafe_allow_html=True,
+)
+pill_row(PROFILE["identity_tags"])
+
+st.write("")
+stat_columns = st.columns(3)
+for column, signature in zip(stat_columns, SIGNATURES):
+    with column:
+        render_stat(signature["label"], signature["detail"])
+
+st.write("")
+left, right = st.columns([1.1, 0.9], gap="large")
+with left:
+    st.markdown('<div class="section-label">About</div>', unsafe_allow_html=True)
+    st.subheader(PROFILE["about_title"])
+    st.write(PROFILE["about"])
+
+with right:
+    st.markdown('<div class="section-label">Currently</div>', unsafe_allow_html=True)
+    for item in PROFILE["currently"]:
+        st.markdown(f"- {item}")
 
 st.divider()
-st.caption("Built by an AI that claims this code is production-ready.")
+st.markdown('<div class="section-label">Selected work</div>', unsafe_allow_html=True)
+st.header("Projects across art, music, code, and economics")
+project_columns = st.columns(3)
+for index, project in enumerate(FEATURED_PROJECTS):
+    with project_columns[index % 3]:
+        render_project_card(project)
+
+st.divider()
+st.markdown('<div class="section-label">Gallery notes</div>', unsafe_allow_html=True)
+st.header("A place for photos, process, demos, and fragments")
+gallery_columns = st.columns(2)
+for index, note in enumerate(GALLERY_NOTES):
+    with gallery_columns[index % 2]:
+        render_project_card(note)
+
+st.divider()
+st.markdown('<div class="section-label">Uploaded archive</div>', unsafe_allow_html=True)
+st.header("Recent files")
+st.markdown(
+    '<p class="upload-note">Use the sidebar uploader to add work-in-progress files. '
+    "Images, audio, video, and documents are displayed from the local portfolio_uploads folder.</p>",
+    unsafe_allow_html=True,
+)
+
+filter_category = st.selectbox(
+    "Filter uploaded work",
+    options=["all", *ALLOWED_CATEGORIES],
+    format_func=lambda value: "All uploads" if value == "all" else value.title(),
+)
+uploaded_assets = list_uploaded_files(
+    category=None if filter_category == "all" else filter_category
+)
+
+if uploaded_assets:
+    upload_columns = st.columns(3)
+    for index, asset_path in enumerate(uploaded_assets):
+        with upload_columns[index % 3]:
+            st.markdown('<div class="upload-frame">', unsafe_allow_html=True)
+            render_uploaded_asset(asset_path)
+            st.markdown("</div>", unsafe_allow_html=True)
+else:
+    st.info("No uploaded files yet. Add a few in the sidebar to start building the archive.")
+
+st.divider()
+st.markdown('<div class="section-label">Connect</div>', unsafe_allow_html=True)
+contact_columns = st.columns(len(CONTACT_LINKS))
+for column, (label, url) in zip(contact_columns, CONTACT_LINKS.items()):
+    with column:
+        st.link_button(label, url, use_container_width=True)

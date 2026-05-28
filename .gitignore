@@ -20,6 +20,8 @@ pip-wheel-metadata/
 
 # Streamlit
 .streamlit/secrets.toml
+portfolio_uploads/*
+!portfolio_uploads/.gitkeep
 
 # Test and coverage artifacts
 .pytest_cache/
